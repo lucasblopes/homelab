@@ -1,0 +1,47 @@
+# values.override.yaml
+
+# Tailscale Funnel to public access
+ingress:
+  enabled: true
+  className: "tailscale"
+  annotations:
+    tailscale.com/funnel: "true"
+    tailscale.com/tags: "tag:k8s" 
+  hosts:
+    - host: cvat.dns.ts.net
+      paths:
+        - /
+  tls:
+    - hosts:
+        - cvat.dns.ts.net
+
+cvat:
+  backend:
+    server_host: cvat.dns.ts.net
+    # defaultStorage:
+    #   enabled: true
+    #   storageClassName: "nfs-csi"
+    #   size: 5Gi
+
+# DATABASE CONFIGURATION
+postgresql:
+  primary:
+    persistence:
+      storageClass: "local-path"
+      size: 5Gi
+    volumePermissions:
+      enabled: true
+  auth:
+    existingSecret: "cvat-pg-secret"
+
+redis:
+  master:
+    persistence:
+      storageClass: "local-path"
+      size: 2Gi
+  auth:
+    existingSecret: "cvat-redis-secret"
+    existingSecretPasswordKey: "redis-password"
+
+analytics:
+  enabled: false
