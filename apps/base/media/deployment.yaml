@@ -59,6 +59,34 @@ spec:
       labels:
         app: jellyfin
     spec:
+      initContainers:
+      # Enforces Intel VAAPI hardware transcoding on every start. Without it
+      # Jellyfin falls back to software and 4K HDR HEVC runs at ~0.5x realtime.
+      # Tone mapping uses the VAAPI VPP mapper because OpenCL is not available
+      # in the container. Only these keys are touched; other settings made in
+      # the UI are left alone. No-op until Jellyfin has created encoding.xml.
+      - name: jellyfin-hwaccel
+        image: busybox
+        command:
+        - sh
+        - -c
+        - |
+          f=/config/encoding.xml
+          [ -f "$f" ] || exit 0
+          sed -i \
+            -e 's#<HardwareAccelerationType>.*</HardwareAccelerationType>#<HardwareAccelerationType>vaapi</HardwareAccelerationType>#' \
+            -e 's#<EnableVppTonemapping>.*</EnableVppTonemapping>#<EnableVppTonemapping>true</EnableVppTonemapping>#' \
+            "$f"
+          for c in hevc vp9 mpeg2video; do
+            grep -q "<string>$c</string>" "$f" || \
+              sed -i "s#<HardwareDecodingCodecs>#&\n    <string>$c</string>#" "$f"
+          done
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+        volumeMounts:
+        - name: config
+          mountPath: /config
       containers:
       - name: jellyfin
         # CHANGE THE IMAGE TO THE LINUXSERVER VERSION
